@@ -15,7 +15,12 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 
 # for ["pageLoadStrategy"] = "eager"
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+try:
+    from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+except ImportError:
+    DesiredCapabilities = None
+
+from driver_utils import locate_driver
 
 # for wait #1
 import time
@@ -29,10 +34,16 @@ import random
 import re
 from datetime import datetime
 
-# for error output
+# error output
 import logging
 logging.basicConfig()
 logger = logging.getLogger('logger')
+
+try:
+    import selenium
+    SELENIUM_MAJOR = int(selenium.__version__.split(".")[0])
+except Exception:
+    SELENIUM_MAJOR = 3
 
 
 #執行方式：python chrome_tixcraft.py 或 python3 chrome_tixcraft.py
@@ -58,7 +69,7 @@ if hasattr(sys, 'frozen'):
     basis = sys.executable
 else:
     basis = sys.argv[0]
-app_root = os.path.dirname(basis)
+app_root = os.path.dirname(os.path.abspath(basis))
 
 config_filepath = os.path.join(app_root, 'settings.json')
 config_dict = None
@@ -188,15 +199,10 @@ if not config_dict is None:
     if len(homepage) == 0:
         homepage = "https://tixcraft.com/activity/"
 
-    Root_Dir = ""
+    # driver binaries: webdriver/ (any OS), PATH, or Selenium Manager on Selenium 4+
+    chromedriver_path = locate_driver(app_root, "chromedriver")
     if browser == "chrome":
-        chrome_options = None
-        # default os is linux/mac
-        chromedriver_path =Root_Dir+ "webdriver/chromedriver"
-        if platform.system()=="windows":
-            chromedriver_path =Root_Dir+ "webdriver/chromedriver.exe"
-
-        extension_path = Root_Dir + "webdriver/AdBlock.crx"
+        extension_path = os.path.join(app_root, "webdriver", "AdBlock.crx")
         extension_file_exist = os.path.isfile(extension_path)
 
         chrome_options = webdriver.ChromeOptions()
@@ -208,7 +214,7 @@ if not config_dict is None:
             print("extention not exist")
 
 
-        extension_path = Root_Dir + "webdriver/BlockYourselfFromAnalytics.crx"
+        extension_path = os.path.join(app_root, "webdriver", "BlockYourselfFromAnalytics.crx")
         extension_file_exist = os.path.isfile(extension_path)
 
         if extension_file_exist:
@@ -216,23 +222,38 @@ if not config_dict is None:
         else:
             print("extention not exist")
 
-        caps = DesiredCapabilities().CHROME
-        #caps["pageLoadStrategy"] = u"normal"  #  complete
-        caps["pageLoadStrategy"] = u"eager"  #  interactive
-        #caps["pageLoadStrategy"] = u"none"
-        
-        #caps["unhandledPromptBehavior"] = u"dismiss and notify"  #  default
-        caps["unhandledPromptBehavior"] = u"ignore"
-        #caps["unhandledPromptBehavior"] = u"dismiss"
+        if SELENIUM_MAJOR >= 4:
+            from selenium.webdriver.chrome.service import Service as ChromeService
+            chrome_options.page_load_strategy = u"eager"
+            chrome_options.unhandled_prompt_behavior = u"ignore"
+            driver = webdriver.Chrome(service=ChromeService(chromedriver_path), options=chrome_options)
+        else:
+            if chromedriver_path is None:
+                chromedriver_path = os.path.join(app_root, "webdriver", "chromedriver.exe" if platform.system() == "Windows" else "chromedriver")
+            caps = DesiredCapabilities().CHROME
+            #caps["pageLoadStrategy"] = u"normal"  #  complete
+            caps["pageLoadStrategy"] = u"eager"  #  interactive
+            #caps["pageLoadStrategy"] = u"none"
 
-        driver = webdriver.Chrome(options=chrome_options, executable_path=chromedriver_path, desired_capabilities=caps)
+            #caps["unhandledPromptBehavior"] = u"dismiss and notify"  #  default
+            caps["unhandledPromptBehavior"] = u"ignore"
+            #caps["unhandledPromptBehavior"] = u"dismiss"
+
+            driver = webdriver.Chrome(options=chrome_options, executable_path=chromedriver_path, desired_capabilities=caps)
 
     if browser == "firefox":
-        # default os is linux/mac
-        chromedriver_path =Root_Dir+ "webdriver/geckodriver"
-        if platform.system()=="windows":
-            chromedriver_path =Root_Dir+ "webdriver/geckodriver.exe"
-        driver = webdriver.Firefox(executable_path=chromedriver_path)
+        geckodriver_path = locate_driver(app_root, "geckodriver")
+        if SELENIUM_MAJOR >= 4:
+            from selenium.webdriver.firefox.options import Options as FirefoxOptions
+            from selenium.webdriver.firefox.service import Service as FirefoxService
+            firefox_options = FirefoxOptions()
+            firefox_options.page_load_strategy = u"eager"
+            firefox_options.unhandled_prompt_behavior = u"ignore"
+            driver = webdriver.Firefox(service=FirefoxService(geckodriver_path), options=firefox_options)
+        else:
+            if geckodriver_path is None:
+                geckodriver_path = os.path.join(app_root, "webdriver", "geckodriver.exe" if platform.system() == "Windows" else "geckodriver")
+            driver = webdriver.Firefox(executable_path=geckodriver_path)
 
     driver.get(homepage)
 else:

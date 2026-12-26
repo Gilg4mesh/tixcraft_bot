@@ -33,14 +33,13 @@ window = None
 btn_save = None
 btn_exit = None
 
+def get_app_root():
+    basis = sys.executable if hasattr(sys, 'frozen') else sys.argv[0]
+    return os.path.dirname(os.path.abspath(basis))
+
 def load_json():
     # 讀取檔案裡的參數值
-    basis = ""
-    if hasattr(sys, 'frozen'):
-        basis = sys.executable
-    else:
-        basis = sys.argv[0]
-    app_root = os.path.dirname(basis)
+    app_root = get_app_root()
 
     global config_filepath
     config_filepath = os.path.join(app_root, 'settings.json')
@@ -138,16 +137,9 @@ def btn_run_clicked():
     if btn_save_act(slience_mode=True):
         import subprocess
         if hasattr(sys, 'frozen'):
-            import platform
-
-            # check platform here.
-            # for windows.
-            if platform.system() == 'Darwin':
-                 subprocess.Popen("./chrome_tixcraft", shell=True)
-            if platform.system() == 'Windows':
-                subprocess.Popen("chrome_tixcraft.exe", shell=True)
+            subprocess.Popen([sys.executable], cwd=get_app_root())
         else:
-            subprocess.Popen("python chrome_tixcraft.py", shell=True)
+            subprocess.Popen([sys.executable, os.path.join(get_app_root(), "chrome_tixcraft.py")], cwd=get_app_root())
 
 
 def btn_exit_clicked():
