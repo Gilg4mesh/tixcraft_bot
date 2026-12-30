@@ -80,11 +80,9 @@ if os.path.isfile(config_filepath):
 homepage = None
 browser = None
 ticket_number = None
-facebook_account = None
 
 auto_press_next_step_button = None
 auto_fill_ticket_number = None
-auto_fill_ticket_price = None
 
 date_auto_select_enable = None
 date_auto_select_mode = None
@@ -114,10 +112,6 @@ if not config_dict is None:
     ticket_number = ""
     if 'ticket_number' in config_dict:
         ticket_number = str(config_dict["ticket_number"])
-
-    facebook_account = ""
-    if 'facebook_account' in config_dict:
-        facebook_account = str(config_dict["facebook_account"])
 
     # for ["kktix"]
     if 'kktix' in config_dict:
@@ -173,7 +167,6 @@ if not config_dict is None:
     print("homepage", homepage)
     print("browser", browser)
     print("ticket_number", ticket_number)
-    print("facebook_account", facebook_account)
 
     # for kktix
     print("==[kktix]==")
@@ -293,22 +286,22 @@ def convert_string_to_pattern(my_str, dynamic_length=True):
             if not match_result is None:
                 my_formated += u"[a-z]"
 
-            pattern = re.compile(u"[\d]")
+            pattern = re.compile(r"[\d]")
             match_result = pattern.match(char)
             #print("match_result d:", match_result)
             if not match_result is None:
-                my_formated += u"[\d]"
+                my_formated += r"[\d]"
 
         # for dynamic length
         if dynamic_length:
             for i in range(10):
                 my_formated = my_formated.replace(u"[A-Z][A-Z]",u"[A-Z]")
                 my_formated = my_formated.replace(u"[a-z][a-z]",u"[a-z]")
-                my_formated = my_formated.replace(u"[\d][\d]",u"[\d]")
+                my_formated = my_formated.replace(r"[\d][\d]",r"[\d]")
 
             my_formated = my_formated.replace(u"[A-Z]",u"[A-Z]+")
             my_formated = my_formated.replace(u"[a-z]",u"[a-z]+")
-            my_formated = my_formated.replace(u"[\d]",u"[\d]+")
+            my_formated = my_formated.replace(r"[\d]",r"[\d]+")
     return my_formated
 
 def get_answer_list_by_question(captcha_text_div_text):
@@ -367,7 +360,7 @@ def get_answer_list_by_question(captcha_text_div_text):
         if u'(' in tmp_text and u')' in tmp_text and u'範例' in tmp_text:
             #import re
             #print("text:" , re.findall('\([\w]+\)', tmp_text))
-            hint_list = re.findall(u'\(.*?\)', tmp_text)
+            hint_list = re.findall(r'\(.*?\)', tmp_text)
             #print("hint_list:", hint_list)
         
         # try rule2:
@@ -499,7 +492,7 @@ def get_answer_list_by_question(captcha_text_div_text):
                 answer_char_count = tmp_text[star_index-1:star_index]
                 if answer_char_count.isnumeric():
                     star_index -= 1
-                    my_anwser_formated = u'[A-Za-z\d]' * int(answer_char_count)
+                    my_anwser_formated = r'[A-Za-z\d]' * int(answer_char_count)
                 my_hint = tmp_text[star_index: space_index]
 
         if len(my_hint) == 0:
@@ -510,7 +503,7 @@ def get_answer_list_by_question(captcha_text_div_text):
                 answer_char_count = tmp_text[star_index-1:star_index]
                 if answer_char_count.isnumeric():
                     star_index -= 1
-                    my_anwser_formated = u'[A-Za-z\d]' * int(answer_char_count)
+                    my_anwser_formated = r'[A-Za-z\d]' * int(answer_char_count)
                 my_hint = tmp_text[star_index: space_index]
 
         #print(u"my_hint:", my_hint)
@@ -2565,25 +2558,6 @@ def cityline_performance(url):
                                 break
 
 
-def facebook_login(url):
-    ret = False
-    try:
-        el = driver.find_element(By.CSS_SELECTOR, '#email')
-        if el is not None:
-            ret = True
-            if el.is_enabled():
-                inputed_text = el.get_attribute('value')
-                if len(inputed_text) == 0:
-                    el.send_keys(facebook_account)
-                    ret = True
-    except Exception as exc:
-        #print("find #email fail")
-        #print(exc)
-        pass
-
-    return ret
-
-
 def main():
     # internal variable. 說明：這是一個內部變數，請略過。
     url = ""
@@ -2743,36 +2717,6 @@ def main():
                 continue
 
         #print("url", url)
-
-        '''
-        if 'kktix.com/users/sign_in' in url:
-            if len(driver.window_handles) > 1:
-                try:
-                    # delay to swith to popup window
-                    time.sleep(1)
-
-                    driver.switch_to_window(driver.window_handles[-1])
-                    #print("title", driver.title)
-
-                    url = ""
-                    try:
-                        url = driver.current_url
-                    except Exception as exc:
-                        pass
-
-                    if 'facebook.com/login' in url:
-                        if len(facebook_account) > 0:
-                            login_ret = False
-                            login_ret = facebook_login(url)
-                            if login_ret:
-                                print("back to main, after send key")
-                                driver.switch_to_default_content()
-                except Exception as exc:
-                    print(exc)
-                    pass
-
-        '''
-
 
         # 說明：輸出目前網址，覺得吵的話，請註解掉這行。
         if len(url) > 0 :
