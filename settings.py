@@ -33,14 +33,13 @@ window = None
 btn_save = None
 btn_exit = None
 
+def get_app_root():
+    basis = sys.executable if hasattr(sys, 'frozen') else sys.argv[0]
+    return os.path.dirname(os.path.abspath(basis))
+
 def load_json():
     # 讀取檔案裡的參數值
-    basis = ""
-    if hasattr(sys, 'frozen'):
-        basis = sys.executable
-    else:
-        basis = sys.argv[0]
-    app_root = os.path.dirname(basis)
+    app_root = get_app_root()
 
     global config_filepath
     config_filepath = os.path.join(app_root, 'settings.json')
@@ -67,7 +66,6 @@ def btn_save_act(slience_mode=False):
         global combo_homepage
         global combo_browser
         global txt_ticket_number
-        #global txt_facebook_account
     
         global chk_state_auto_press_next_step_button
         global chk_state_auto_fill_ticket_number
@@ -104,10 +102,6 @@ def btn_save_act(slience_mode=False):
                 config_dict["ticket_number"] = int(txt_ticket_number.get().strip())
 
         if is_all_data_correct:
-            #config_dict["facebook_account"] = txt_facebook_account.get().strip()
-            pass
-
-        if is_all_data_correct:
             config_dict["kktix"]["auto_press_next_step_button"] = bool(chk_state_auto_press_next_step_button.get())
             config_dict["kktix"]["auto_fill_ticket_number"] = bool(chk_state_auto_fill_ticket_number.get())
             config_dict["kktix"]["area_mode"] = combo_kktix_area_mode.get().strip()
@@ -138,16 +132,9 @@ def btn_run_clicked():
     if btn_save_act(slience_mode=True):
         import subprocess
         if hasattr(sys, 'frozen'):
-            import platform
-
-            # check platform here.
-            # for windows.
-            if platform.system() == 'Darwin':
-                 subprocess.Popen("./chrome_tixcraft", shell=True)
-            if platform.system() == 'Windows':
-                subprocess.Popen("chrome_tixcraft.exe", shell=True)
+            subprocess.Popen([sys.executable], cwd=get_app_root())
         else:
-            subprocess.Popen("python chrome_tixcraft.py", shell=True)
+            subprocess.Popen([sys.executable, os.path.join(get_app_root(), "chrome_tixcraft.py")], cwd=get_app_root())
 
 
 def btn_exit_clicked():
@@ -336,10 +323,6 @@ def MainMenu(root):
         if u'ticket_number' in config_dict:
             ticket_number = str(config_dict["ticket_number"])
 
-        facebook_account = ""
-        if 'facebook_account' in config_dict:
-            facebook_account = str(config_dict["facebook_account"])
-
         # for ["kktix"]
         if 'kktix' in config_dict:
             auto_press_next_step_button = config_dict["kktix"]["auto_press_next_step_button"]
@@ -389,7 +372,6 @@ def MainMenu(root):
         print("homepage", homepage)
         print("browser", browser)
         print("ticket_number", ticket_number)
-        print("facebook_account", facebook_account)
 
         # for kktix
         print("==[kktix]==")
@@ -459,19 +441,6 @@ def MainMenu(root):
     txt_ticket_number.grid(column=1, row=group_row_count, sticky = W)
 
     frame_group_header.grid(column=0, row=row_count, sticky = W, padx=UI_PADDING_X)
-
-    '''
-    row_count+=1
-
-    lbl_facebook_account = Label(root, text="Facebook Account")
-    lbl_facebook_account.grid(column=0, row=row_count, sticky = E)
-
-    global txt_facebook_account
-    global txt_facebook_account_value
-    txt_facebook_account_value = StringVar(root, value=facebook_account)
-    txt_facebook_account = Entry(root, width=20, textvariable = txt_facebook_account_value)
-    txt_facebook_account.grid(column=1, row=row_count, sticky = W)
-    '''
 
     row_count+=1
 

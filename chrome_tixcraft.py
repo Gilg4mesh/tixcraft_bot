@@ -15,7 +15,12 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 
 # for ["pageLoadStrategy"] = "eager"
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+try:
+    from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+except ImportError:
+    DesiredCapabilities = None
+
+from driver_utils import locate_driver
 
 # for wait #1
 import time
@@ -29,10 +34,16 @@ import random
 import re
 from datetime import datetime
 
-# for error output
+# error output
 import logging
 logging.basicConfig()
 logger = logging.getLogger('logger')
+
+try:
+    import selenium
+    SELENIUM_MAJOR = int(selenium.__version__.split(".")[0])
+except Exception:
+    SELENIUM_MAJOR = 3
 
 
 #執行方式：python chrome_tixcraft.py 或 python3 chrome_tixcraft.py
@@ -58,7 +69,7 @@ if hasattr(sys, 'frozen'):
     basis = sys.executable
 else:
     basis = sys.argv[0]
-app_root = os.path.dirname(basis)
+app_root = os.path.dirname(os.path.abspath(basis))
 
 config_filepath = os.path.join(app_root, 'settings.json')
 config_dict = None
@@ -69,11 +80,9 @@ if os.path.isfile(config_filepath):
 homepage = None
 browser = None
 ticket_number = None
-facebook_account = None
 
 auto_press_next_step_button = None
 auto_fill_ticket_number = None
-auto_fill_ticket_price = None
 
 date_auto_select_enable = None
 date_auto_select_mode = None
@@ -103,10 +112,6 @@ if not config_dict is None:
     ticket_number = ""
     if 'ticket_number' in config_dict:
         ticket_number = str(config_dict["ticket_number"])
-
-    facebook_account = ""
-    if 'facebook_account' in config_dict:
-        facebook_account = str(config_dict["facebook_account"])
 
     # for ["kktix"]
     if 'kktix' in config_dict:
@@ -162,7 +167,6 @@ if not config_dict is None:
     print("homepage", homepage)
     print("browser", browser)
     print("ticket_number", ticket_number)
-    print("facebook_account", facebook_account)
 
     # for kktix
     print("==[kktix]==")
@@ -188,15 +192,10 @@ if not config_dict is None:
     if len(homepage) == 0:
         homepage = "https://tixcraft.com/activity/"
 
-    Root_Dir = ""
+    # driver binaries: webdriver/ (any OS), PATH, or Selenium Manager on Selenium 4+
+    chromedriver_path = locate_driver(app_root, "chromedriver")
     if browser == "chrome":
-        chrome_options = None
-        # default os is linux/mac
-        chromedriver_path =Root_Dir+ "webdriver/chromedriver"
-        if platform.system()=="windows":
-            chromedriver_path =Root_Dir+ "webdriver/chromedriver.exe"
-
-        extension_path = Root_Dir + "webdriver/AdBlock.crx"
+        extension_path = os.path.join(app_root, "webdriver", "AdBlock.crx")
         extension_file_exist = os.path.isfile(extension_path)
 
         chrome_options = webdriver.ChromeOptions()
@@ -208,7 +207,7 @@ if not config_dict is None:
             print("extention not exist")
 
 
-        extension_path = Root_Dir + "webdriver/BlockYourselfFromAnalytics.crx"
+        extension_path = os.path.join(app_root, "webdriver", "BlockYourselfFromAnalytics.crx")
         extension_file_exist = os.path.isfile(extension_path)
 
         if extension_file_exist:
@@ -216,23 +215,38 @@ if not config_dict is None:
         else:
             print("extention not exist")
 
-        caps = DesiredCapabilities().CHROME
-        #caps["pageLoadStrategy"] = u"normal"  #  complete
-        caps["pageLoadStrategy"] = u"eager"  #  interactive
-        #caps["pageLoadStrategy"] = u"none"
-        
-        #caps["unhandledPromptBehavior"] = u"dismiss and notify"  #  default
-        caps["unhandledPromptBehavior"] = u"ignore"
-        #caps["unhandledPromptBehavior"] = u"dismiss"
+        if SELENIUM_MAJOR >= 4:
+            from selenium.webdriver.chrome.service import Service as ChromeService
+            chrome_options.page_load_strategy = u"eager"
+            chrome_options.unhandled_prompt_behavior = u"ignore"
+            driver = webdriver.Chrome(service=ChromeService(chromedriver_path), options=chrome_options)
+        else:
+            if chromedriver_path is None:
+                chromedriver_path = os.path.join(app_root, "webdriver", "chromedriver.exe" if platform.system() == "Windows" else "chromedriver")
+            caps = DesiredCapabilities().CHROME
+            #caps["pageLoadStrategy"] = u"normal"  #  complete
+            caps["pageLoadStrategy"] = u"eager"  #  interactive
+            #caps["pageLoadStrategy"] = u"none"
 
-        driver = webdriver.Chrome(options=chrome_options, executable_path=chromedriver_path, desired_capabilities=caps)
+            #caps["unhandledPromptBehavior"] = u"dismiss and notify"  #  default
+            caps["unhandledPromptBehavior"] = u"ignore"
+            #caps["unhandledPromptBehavior"] = u"dismiss"
+
+            driver = webdriver.Chrome(options=chrome_options, executable_path=chromedriver_path, desired_capabilities=caps)
 
     if browser == "firefox":
-        # default os is linux/mac
-        chromedriver_path =Root_Dir+ "webdriver/geckodriver"
-        if platform.system()=="windows":
-            chromedriver_path =Root_Dir+ "webdriver/geckodriver.exe"
-        driver = webdriver.Firefox(executable_path=chromedriver_path)
+        geckodriver_path = locate_driver(app_root, "geckodriver")
+        if SELENIUM_MAJOR >= 4:
+            from selenium.webdriver.firefox.options import Options as FirefoxOptions
+            from selenium.webdriver.firefox.service import Service as FirefoxService
+            firefox_options = FirefoxOptions()
+            firefox_options.page_load_strategy = u"eager"
+            firefox_options.unhandled_prompt_behavior = u"ignore"
+            driver = webdriver.Firefox(service=FirefoxService(geckodriver_path), options=firefox_options)
+        else:
+            if geckodriver_path is None:
+                geckodriver_path = os.path.join(app_root, "webdriver", "geckodriver.exe" if platform.system() == "Windows" else "geckodriver")
+            driver = webdriver.Firefox(executable_path=geckodriver_path)
 
     driver.get(homepage)
 else:
@@ -272,22 +286,22 @@ def convert_string_to_pattern(my_str, dynamic_length=True):
             if not match_result is None:
                 my_formated += u"[a-z]"
 
-            pattern = re.compile(u"[\d]")
+            pattern = re.compile(r"[\d]")
             match_result = pattern.match(char)
             #print("match_result d:", match_result)
             if not match_result is None:
-                my_formated += u"[\d]"
+                my_formated += r"[\d]"
 
         # for dynamic length
         if dynamic_length:
             for i in range(10):
                 my_formated = my_formated.replace(u"[A-Z][A-Z]",u"[A-Z]")
                 my_formated = my_formated.replace(u"[a-z][a-z]",u"[a-z]")
-                my_formated = my_formated.replace(u"[\d][\d]",u"[\d]")
+                my_formated = my_formated.replace(r"[\d][\d]",r"[\d]")
 
             my_formated = my_formated.replace(u"[A-Z]",u"[A-Z]+")
             my_formated = my_formated.replace(u"[a-z]",u"[a-z]+")
-            my_formated = my_formated.replace(u"[\d]",u"[\d]+")
+            my_formated = my_formated.replace(r"[\d]",r"[\d]+")
     return my_formated
 
 def get_answer_list_by_question(captcha_text_div_text):
@@ -346,7 +360,7 @@ def get_answer_list_by_question(captcha_text_div_text):
         if u'(' in tmp_text and u')' in tmp_text and u'範例' in tmp_text:
             #import re
             #print("text:" , re.findall('\([\w]+\)', tmp_text))
-            hint_list = re.findall(u'\(.*?\)', tmp_text)
+            hint_list = re.findall(r'\(.*?\)', tmp_text)
             #print("hint_list:", hint_list)
         
         # try rule2:
@@ -478,7 +492,7 @@ def get_answer_list_by_question(captcha_text_div_text):
                 answer_char_count = tmp_text[star_index-1:star_index]
                 if answer_char_count.isnumeric():
                     star_index -= 1
-                    my_anwser_formated = u'[A-Za-z\d]' * int(answer_char_count)
+                    my_anwser_formated = r'[A-Za-z\d]' * int(answer_char_count)
                 my_hint = tmp_text[star_index: space_index]
 
         if len(my_hint) == 0:
@@ -489,7 +503,7 @@ def get_answer_list_by_question(captcha_text_div_text):
                 answer_char_count = tmp_text[star_index-1:star_index]
                 if answer_char_count.isnumeric():
                     star_index -= 1
-                    my_anwser_formated = u'[A-Za-z\d]' * int(answer_char_count)
+                    my_anwser_formated = r'[A-Za-z\d]' * int(answer_char_count)
                 my_hint = tmp_text[star_index: space_index]
 
         #print(u"my_hint:", my_hint)
@@ -2544,25 +2558,6 @@ def cityline_performance(url):
                                 break
 
 
-def facebook_login(url):
-    ret = False
-    try:
-        el = driver.find_element(By.CSS_SELECTOR, '#email')
-        if el is not None:
-            ret = True
-            if el.is_enabled():
-                inputed_text = el.get_attribute('value')
-                if len(inputed_text) == 0:
-                    el.send_keys(facebook_account)
-                    ret = True
-    except Exception as exc:
-        #print("find #email fail")
-        #print(exc)
-        pass
-
-    return ret
-
-
 def main():
     # internal variable. 說明：這是一個內部變數，請略過。
     url = ""
@@ -2722,36 +2717,6 @@ def main():
                 continue
 
         #print("url", url)
-
-        '''
-        if 'kktix.com/users/sign_in' in url:
-            if len(driver.window_handles) > 1:
-                try:
-                    # delay to swith to popup window
-                    time.sleep(1)
-
-                    driver.switch_to_window(driver.window_handles[-1])
-                    #print("title", driver.title)
-
-                    url = ""
-                    try:
-                        url = driver.current_url
-                    except Exception as exc:
-                        pass
-
-                    if 'facebook.com/login' in url:
-                        if len(facebook_account) > 0:
-                            login_ret = False
-                            login_ret = facebook_login(url)
-                            if login_ret:
-                                print("back to main, after send key")
-                                driver.switch_to_default_content()
-                except Exception as exc:
-                    print(exc)
-                    pass
-
-        '''
-
 
         # 說明：輸出目前網址，覺得吵的話，請註解掉這行。
         if len(url) > 0 :
